@@ -102,6 +102,7 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
   int? _selectedCategoryId;
   String _status = 'publish';
   bool _isUploadingImage = false;
+  List<String> _insertedImages = [];
   // bool _isUploadingImage = false; // dihapus karena tidak digunakan
   // String _contentHtml = ''; // Sudah dihapus karena tidak digunakan
   // State untuk login admin
@@ -113,7 +114,6 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
   // State untuk form posting
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _contentController = TextEditingController();
-  final TextEditingController _tagsController = TextEditingController();
   late WordPressAdminService _wpService;
   String? _selectedFeaturedImagePath;
 
@@ -122,7 +122,6 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
     _usernameController.dispose();
     _passwordController.dispose();
     _titleController.dispose();
-    _tagsController.dispose();
     _contentController.dispose();
     super.dispose();
   }
@@ -157,13 +156,19 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
         final currentText = _contentController.text;
         _contentController.text = '$currentText$imgTag';
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('✓ Gambar berhasil disisipkan!'),
-            duration: Duration(seconds: 2),
-            backgroundColor: Colors.green,
-          ),
-        );
+        setState(() {
+          _insertedImages.add(imageUrl);
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✓ Gambar berhasil disisipkan!'),
+              duration: Duration(seconds: 2),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -188,6 +193,16 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
         setState(() => _isUploadingImage = false);
       }
     }
+  }
+
+  void _removeImage(String imageUrl) {
+    setState(() {
+      _insertedImages.remove(imageUrl);
+      final currentText = _contentController.text;
+      final imgTag =
+          '<img src="$imageUrl" style="max-width:100%; height:auto;" />';
+      _contentController.text = currentText.replaceAll(imgTag, '').trim();
+    });
   }
 
   Widget _formatButton(IconData icon, String label, VoidCallback onPressed,
@@ -225,12 +240,6 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
 
     final title = _titleController.text.trim();
     final content = _contentController.text.trim();
-    final tagsText = _tagsController.text.trim();
-    final tags = tagsText
-        .split(',')
-        .map((tag) => tag.trim())
-        .where((tag) => tag.isNotEmpty)
-        .toList();
     final categories = _selectedCategoryId != null ? [_selectedCategoryId!] : null;
 
     if (title.isEmpty || content.isEmpty) {
@@ -259,7 +268,6 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
       status: _status,
       categories: categories,
       featuredImagePath: featuredImageUrl,
-      tags: tags.isNotEmpty ? tags : null,
     );
 
     setState(() {
@@ -272,12 +280,12 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
         const SnackBar(content: Text('Posting berhasil dikirim!')),
       );
       _titleController.clear();
-      _tagsController.clear();
       _contentController.clear();
       setState(() {
         _selectedFeaturedImagePath = null;
         _status = 'publish';
         _selectedCategoryId = null;
+        _insertedImages.clear();
       });
     }
   }
@@ -581,71 +589,101 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
             ),
           ),
 
-          // Section 4: Category & Tags
+          // Section 4: Category
           _buildSection(
-            title: 'Kategori & Tags',
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Category Dropdown
-                DropdownButtonFormField<int>(
-                  value: _selectedCategoryId,
-                  decoration: InputDecoration(
-                    labelText: 'Kategori',
-                    labelStyle: TextStyle(
-                      fontSize: 13,
-                      color: Colors.grey[600],
-                    ),
-                    prefixIcon: const Icon(Icons.category, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey[300]!),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    isDense: true,
-                  ),
-                  items: _categories
-                      .map(
-                        (cat) => DropdownMenuItem<int>(
-                          value: cat['id'],
-                          child: Text(
-                            cat['name'],
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (val) =>
-                      setState(() => _selectedCategoryId = val),
+            title: 'Kategori',
+            child: DropdownButtonFormField<int>(
+              value: _selectedCategoryId,
+              decoration: InputDecoration(
+                labelText: 'Kategori',
+                labelStyle: TextStyle(
+                  fontSize: 13,
+                  color: Colors.grey[600],
                 ),
-                const SizedBox(height: 12),
-                // Tags Input
-                TextField(
-                  controller: _tagsController,
-                  style: const TextStyle(fontSize: 14),
-                  maxLines: 1,
-                  decoration: InputDecoration(
-                    labelText: 'Tags (pisahkan dengan koma)',
-                    labelStyle: TextStyle(
-                      fontSize: 13,
-                      color: Colors.grey[600],
-                    ),
-                    hintText: 'contoh: teknologi, berita',
-                    hintStyle: TextStyle(color: Colors.grey[400], fontSize: 12),
-                    prefixIcon: const Icon(Icons.label, size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: Colors.grey[300]!),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    isDense: true,
-                  ),
+                prefixIcon: const Icon(Icons.category, size: 20),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: Colors.grey[300]!),
                 ),
-              ],
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                isDense: true,
+              ),
+              items: _categories
+                  .map(
+                    (cat) => DropdownMenuItem<int>(
+                      value: cat['id'],
+                      child: Text(
+                        cat['name'],
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (val) => setState(() => _selectedCategoryId = val),
             ),
           ),
+
+          // Section 5: Image Gallery Preview
+          if (_insertedImages.isNotEmpty)
+            _buildSection(
+              title: 'Gambar yang Disisipkan',
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  childAspectRatio: 1,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemCount: _insertedImages.length,
+                itemBuilder: (context, index) {
+                  final imageUrl = _insertedImages[index];
+                  return Stack(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: CachedNetworkImage(
+                          imageUrl: imageUrl,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => Container(
+                            color: Colors.grey[200],
+                            child: const Center(
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                          errorWidget: (context, url, error) => Container(
+                            color: Colors.grey[200],
+                            child: const Icon(Icons.error, color: Colors.red),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                          ),
+                          child: IconButton(
+                            icon: const Icon(Icons.close,
+                                color: Colors.white, size: 16),
+                            onPressed: () => _removeImage(imageUrl),
+                            constraints: const BoxConstraints(
+                              minWidth: 32,
+                              minHeight: 32,
+                            ),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
 
           // Error Message
           if (_errorMessage != null)

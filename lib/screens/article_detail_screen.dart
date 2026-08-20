@@ -219,42 +219,54 @@ class ArticleDetailScreen extends StatelessWidget {
                   const Divider(height: 32),
 
                   // Content
-                  Html(
-                    data: article.content,
-                    style: {
-                      "body": Style(
-                        fontSize: FontSize(16),
-                        lineHeight: const LineHeight(1.6),
-                        margin: Margins.zero,
-                        padding: HtmlPaddings.zero,
-                      ),
-                      "p": Style(margin: Margins.only(bottom: 16)),
-                      "img": Style(
-                        width: Width(double.infinity),
-                        margin: Margins.only(top: 8, bottom: 8),
-                      ),
-                      "blockquote": Style(
-                        backgroundColor: Colors.grey[100],
-                        padding: HtmlPaddings.all(16),
-                        margin: Margins.only(top: 16, bottom: 16),
-                        border: const Border(
-                          left: BorderSide(color: Colors.red, width: 4),
+                  if (article.content.isNotEmpty)
+                    Html(
+                      data: article.content,
+                      style: {
+                        "body": Style(
+                          fontSize: FontSize(16),
+                          lineHeight: const LineHeight(1.6),
+                          margin: Margins.zero,
+                          padding: HtmlPaddings.zero,
+                        ),
+                        "p": Style(margin: Margins.only(bottom: 16)),
+                        "img": Style(
+                          width: Width(double.infinity),
+                          margin: Margins.only(top: 8, bottom: 8),
+                        ),
+                        "blockquote": Style(
+                          backgroundColor: Colors.grey[100],
+                          padding: HtmlPaddings.all(16),
+                          margin: Margins.only(top: 16, bottom: 16),
+                          border: const Border(
+                            left: BorderSide(color: Colors.red, width: 4),
+                          ),
+                        ),
+                        "a": Style(
+                          color: Colors.red,
+                          textDecoration: TextDecoration.underline,
+                        ),
+                      },
+                      onLinkTap: (url, context, attributes) async {
+                        if (url != null) {
+                          final Uri uri = Uri.parse(url);
+                          if (await canLaunchUrl(uri)) {
+                            await launchUrl(uri);
+                          }
+                        }
+                      },
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'Tidak ada konten',
+                        style: TextStyle(
+                          color: Colors.grey[600],
+                          fontSize: 16,
                         ),
                       ),
-                      "a": Style(
-                        color: Colors.red,
-                        textDecoration: TextDecoration.underline,
-                      ),
-                    },
-                    onLinkTap: (url, context, attributes) async {
-                      if (url != null) {
-                        final Uri uri = Uri.parse(url);
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri);
-                        }
-                      }
-                    },
-                  ),
+                    ),
 
                   const SizedBox(height: 32),
 

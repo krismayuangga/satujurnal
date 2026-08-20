@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 
 class WordPressAdminService {
@@ -72,20 +73,32 @@ class WordPressAdminService {
     int? featuredMediaId;
     // Upload featured image jika ada
     if (featuredImagePath != null) {
-      final mediaUrl = Uri.parse('$baseUrl/wp/v2/media');
-      final imageBytes = await http.readBytes(Uri.parse(featuredImagePath));
-      final mediaResponse = await http.post(
-        mediaUrl,
-        headers: {
-          'Authorization': 'Bearer $_jwtToken',
-          'Content-Disposition': 'attachment; filename="featured.jpg"',
-          'Content-Type': 'image/jpeg',
-        },
-        body: imageBytes,
-      );
-      if (mediaResponse.statusCode == 201) {
-        final mediaData = jsonDecode(mediaResponse.body);
-        featuredMediaId = mediaData['id'];
+      try {
+        final mediaUrl = Uri.parse('$baseUrl/wp/v2/media');
+        List<int> imageBytes;
+
+        // Handle both local files and URLs
+        if (featuredImagePath.startsWith('http')) {
+          imageBytes = await http.readBytes(Uri.parse(featuredImagePath));
+        } else {
+          imageBytes = await File(featuredImagePath).readAsBytes();
+        }
+
+        final mediaResponse = await http.post(
+          mediaUrl,
+          headers: {
+            'Authorization': 'Bearer $_jwtToken',
+            'Content-Disposition': 'attachment; filename="featured.jpg"',
+            'Content-Type': 'image/jpeg',
+          },
+          body: imageBytes,
+        );
+        if (mediaResponse.statusCode == 201) {
+          final mediaData = jsonDecode(mediaResponse.body);
+          featuredMediaId = mediaData['id'];
+        }
+      } catch (e) {
+        print('Error uploading featured image: $e');
       }
     }
     final url = Uri.parse('$baseUrl/wp/v2/posts');
@@ -95,7 +108,8 @@ class WordPressAdminService {
       'status': status,
       if (categories != null && categories.isNotEmpty) 'categories': categories,
       if (featuredMediaId != null) 'featured_media': featuredMediaId,
-      if (tags != null && tags.isNotEmpty) 'tags': tags,
+      // TODO: Tags support - WordPress REST API may require tag IDs, not names
+      // if (tags != null && tags.isNotEmpty) 'tags': tags,
     };
     final response = await http.post(
       url,
@@ -105,6 +119,12 @@ class WordPressAdminService {
       },
       body: jsonEncode(body),
     );
+
+    if (response.statusCode != 201) {
+      print('Post berita error: ${response.statusCode}');
+      print('Response: ${response.body}');
+    }
+
     return response.statusCode == 201;
   }
 }
