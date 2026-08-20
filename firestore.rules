@@ -1,0 +1,11 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // DEVELOPMENT RULES - ALLOW ALL AUTHENTICATED USERS
+    // ⚠️ Change this to more restrictive rules in production
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
