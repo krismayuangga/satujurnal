@@ -101,6 +101,7 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
   List<Map<String, dynamic>> _categories = [];
   int? _selectedCategoryId;
   String _status = 'publish';
+  bool _isUploadingImage = false;
   // bool _isUploadingImage = false; // dihapus karena tidak digunakan
   // String _contentHtml = ''; // Sudah dihapus karena tidak digunakan
   // State untuk login admin
@@ -142,12 +143,69 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
     );
   }
 
-  Widget _formatButton(IconData icon, String label, VoidCallback onPressed) {
+  Future<void> _insertImage() async {
+    final picked = await _picker.pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+
+    setState(() => _isUploadingImage = true);
+
+    try {
+      final imageUrl = await _wpService.uploadImage(picked.path);
+      if (imageUrl != null && mounted) {
+        final imgTag =
+            '\n<img src="$imageUrl" style="max-width:100%; height:auto;" />\n';
+        final currentText = _contentController.text;
+        _contentController.text = '$currentText$imgTag';
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✓ Gambar berhasil disisipkan!'),
+            duration: Duration(seconds: 2),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✗ Gagal upload gambar'),
+            duration: Duration(seconds: 2),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✗ Error: $e'),
+            duration: const Duration(seconds: 2),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingImage = false);
+      }
+    }
+  }
+
+  Widget _formatButton(IconData icon, String label, VoidCallback onPressed,
+      {bool isLoading = false}) {
     return Tooltip(
       message: label,
       child: IconButton(
-        icon: Icon(icon, size: 20),
-        onPressed: onPressed,
+        icon: isLoading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
+                ),
+              )
+            : Icon(icon, size: 20),
+        onPressed: isLoading ? null : onPressed,
         constraints: const BoxConstraints(
           minWidth: 32,
           minHeight: 32,
@@ -442,49 +500,71 @@ class _AdminPostScreenState extends State<AdminPostScreen> {
               child: Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       border: Border(
                         bottom: BorderSide(color: Colors.grey[300]!),
                       ),
                       color: Colors.grey[50],
                     ),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          _formatButton(Icons.format_bold, 'Bold', () {
-                            _insertFormatting('<b>', '</b>');
-                          }),
-                          _formatButton(Icons.format_italic, 'Italic', () {
-                            _insertFormatting('<i>', '</i>');
-                          }),
-                          _formatButton(Icons.format_underlined, 'Underline',
+                    child: Column(
+                      children: [
+                        // Row 1: Text Formatting
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          children: [
+                            _formatButton(Icons.format_bold, 'Bold', () {
+                              _insertFormatting('<b>', '</b>');
+                            }),
+                            _formatButton(Icons.format_italic, 'Italic', () {
+                              _insertFormatting('<i>', '</i>');
+                            }),
+                            _formatButton(
+                              Icons.format_underlined,
+                              'Underline',
                               () {
-                            _insertFormatting('<u>', '</u>');
-                          }),
-                          Container(
-                            width: 1,
-                            height: 24,
-                            color: Colors.grey[300],
-                          ),
-                          _formatButton(Icons.title, 'Heading', () {
-                            _insertFormatting(
-                                '<h3>', '</h3>');
-                          }),
-                          _formatButton(Icons.format_list_bulleted, 'List', () {
-                            _insertFormatting('<ul><li>', '</li></ul>');
-                          }),
-                          _formatButton(Icons.format_quote, 'Quote', () {
-                            _insertFormatting('<blockquote>', '</blockquote>');
-                          }),
-                          _formatButton(Icons.link, 'Link', () {
-                            _insertFormatting(
-                                '<a href="https://contoh.com">', '</a>');
-                          }),
-                        ],
-                      ),
+                                _insertFormatting('<u>', '</u>');
+                              },
+                            ),
+                            Container(width: 8),
+                            _formatButton(Icons.title, 'Heading', () {
+                              _insertFormatting('<h3>', '</h3>');
+                            }),
+                            _formatButton(
+                              Icons.format_list_bulleted,
+                              'List',
+                              () {
+                                _insertFormatting('<ul><li>', '</li></ul>');
+                              },
+                            ),
+                            _formatButton(
+                              Icons.format_quote,
+                              'Quote',
+                              () {
+                                _insertFormatting(
+                                    '<blockquote>', '</blockquote>');
+                              },
+                            ),
+                          ],
+                        ),
+                        // Row 2: Link & Image
+                        Row(
+                          children: [
+                            _formatButton(Icons.link, 'Link', () {
+                              _insertFormatting(
+                                  '<a href="https://contoh.com">', '</a>');
+                            }),
+                            _formatButton(
+                              Icons.image,
+                              'Gambar',
+                              () {
+                                _insertImage();
+                              },
+                              isLoading: _isUploadingImage,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                   TextField(
